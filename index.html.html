@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HEIC / HEIF Converter</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#26334d;--muted:#9aa8c1;--text:#f4f7ff;--accent:#8b9cff;--accent2:#5de0c1;--bad:#ff8d9a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% -15%,#26345d 0%,transparent 65%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh;padding:34px 18px}
+main{max-width:900px;margin:auto}.brand{display:flex;align-items:center;gap:10px;color:#cbd5ff;font-weight:700;letter-spacing:.04em;font-size:13px;text-transform:uppercase}.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#10172b;font-size:19px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-.04em;margin:28px 0 12px}h1 span{color:var(--accent)}.sub{color:var(--muted);max-width:620px;margin:0 0 26px}
+.panel{background:rgba(18,26,45,.92);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 18px 60px #0003}
+.drop{border:1.5px dashed #53658d;border-radius:16px;padding:40px 18px;text-align:center;background:#17223a;transition:.2s;cursor:pointer}.drop.drag{border-color:var(--accent2);background:#1b3040}.drop strong{display:block;font-size:18px;margin:8px 0 4px}.drop p{margin:0;color:var(--muted);font-size:13px}.upload-icon{font-size:30px}.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:18px}.field{display:flex;flex-direction:column;gap:6px;min-width:160px;flex:1}.field label{font-size:12px;color:var(--muted);font-weight:650}select,input[type=range]{width:100%}select{background:#0e1729;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px}input[type=range]{accent-color:var(--accent)}.quality-value{font-size:12px;color:var(--muted)}
+button{border:0;border-radius:11px;padding:12px 17px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#a7b2ff,#6ce5cc);color:#10172b;transition:transform .15s,opacity .15s}button:hover{transform:translateY(-1px)}button:disabled{opacity:.4;cursor:not-allowed;transform:none}.secondary{background:#26334d;color:var(--text);border:1px solid #3b4a68}.danger{background:#392333;color:#ffb9c1;border:1px solid #68404b}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 12px}.toolbar h2{font-size:15px;margin:0}.small{font-size:12px;color:var(--muted)}#fileList{display:grid;gap:9px}.file{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;background:#0e1729;border:1px solid var(--line);border-radius:12px;padding:10px}.thumb{width:46px;height:46px;border-radius:8px;background:#1d2940;display:grid;place-items:center;color:#aab8d4;font-size:20px;overflow:hidden}.thumb img{width:100%;height:100%;object-fit:cover}.filename{font-size:13px;font-weight:650;overflow-wrap:anywhere}.meta{font-size:11px;color:var(--muted)}.status{font-size:11px;color:var(--muted);text-align:right}.status.done{color:var(--accent2)}.status.error{color:var(--bad)}.progress-wrap{height:7px;background:#26334d;border-radius:20px;overflow:hidden;margin-top:15px}.progress{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}.bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:16px}.note{margin:18px 2px 0;color:var(--muted);font-size:12px}.hidden{display:none!important}
+@media(max-width:600px){body{padding:22px 12px}.panel{padding:14px}.drop{padding:30px 12px}.file{grid-template-columns:40px minmax(0,1fr)}.thumb{width:40px;height:40px}.status{grid-column:2;text-align:left}.toolbar{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><div class="logo">⇄</div> Local image tools</div>
+  <h1>HEIC to <span>JPEG / PNG</span></h1>
+  <p class="sub">Convert HEIC, HEIF and HIF photos in batches, right inside your browser. Your images are processed locally and are not uploaded to a server.</p>
+  <section class="panel">
+    <div class="drop" id="drop">
+      <div class="upload-icon">📷</div>
+      <strong>Drop HEIC / HEIF / HIF files here</strong>
+      <p>or click to browse · Multiple files supported</p>
+      <input id="picker" type="file" accept=".heic,.heif,.hif,image/heic,image/heif,image/hif" multiple hidden>
+    </div>
+    <div class="actions">
+      <div class="field"><label for="format">Output format</label><select id="format"><option value="image/jpeg">JPEG (.jpg)</option><option value="image/png">PNG (.png)</option></select></div>
+      <div class="field" id="qualityField"><label for="quality">JPEG quality <span class="quality-value" id="qualityText">92%</span></label><input id="quality" type="range" min="50" max="100" value="92"></div>
+      <button id="convert" disabled>Convert all</button>
+    </div>
+    <div class="toolbar"><h2>Selected files <span id="count" class="small">(0)</span></h2><button class="secondary" id="clear" disabled>Clear list</button></div>
+    <div id="fileList"><p class="small">Your selected files will appear here.</p></div>
+    <div class="progress-wrap hidden" id="progressWrap"><div class="progress" id="progress"></div></div>
+    <div class="bottom">
+      <span class="small" id="summary" aria-live="polite">Ready when you are.</span>
+      <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="secondary" id="zip" disabled>Download all as ZIP</button><button id="downloadAll" disabled>Download converted</button></div>
+    </div>
+  </section>
+  <p class="note">Privacy: conversion happens on your device. The HEIC/HEIF conversion library (heic-to) and ZIP helper are loaded from public CDNs when needed. Keep this page open while converting large batches.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const picker=$('picker'), drop=$('drop'), list=$('fileList');
+let items=[], busy=false;
+const fmtBytes=n=>n<1024*1024?(n/1024).toFixed(0)+' KB':(n/1024/1024).toFixed(2)+' MB';
+const outputExt=()=> $('format').value==='image/png'?'png':'jpg';
+$('quality').addEventListener('input',()=> $('qualityText').textContent=$('quality').value+'%');
+$('format').addEventListener('change',()=> $('qualityField').classList.toggle('hidden',$('format').value==='image/png'));
+drop.addEventListener('click',()=>picker.click());
+picker.addEventListener('change',e=>{addFiles([...e.target.files]);picker.value='';});
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag');}));
+drop.addEventListener('drop',e=>addFiles([...e.dataTransfer.files]));
+function addFiles(files){
+ const valid=files.filter(f=>/\.(heic|heif|hif)$/i.test(f.name)||/image\/(hei[cf]|hif)/i.test(f.type));
+ valid.forEach(file=>items.push({file,status:'Waiting',blob:null,error:null}));
+ render();
+ if(files.length!==valid.length) $('summary').textContent=`Added ${valid.length} HEIC/HEIF file(s). Other file types were skipped. Supported extensions: .heic, .heif and .hif.`;
+}
+function render(){
+ $('count').textContent=`(${items.length})`; $('convert').disabled=!items.length||busy;
+ $('clear').disabled=!items.length||busy;
+ $('downloadAll').disabled=!items.some(x=>x.blob)||busy;
+ $('zip').disabled=!items.some(x=>x.blob)||busy;
+ if(!items.length){list.innerHTML='<p class="small">Your selected files will appear here.</p>';return;}
+ list.innerHTML='';
+ items.forEach((x,i)=>{
+  const row=document.createElement('div');row.className='file';
+  const thumb=document.createElement('div');thumb.className='thumb';thumb.textContent='HEIC';
+  if(x.blob){const img=document.createElement('img');img.src=URL.createObjectURL(x.blob);thumb.textContent='';thumb.append(img);}
+  const info=document.createElement('div');
+  const name=document.createElement('div');name.className='filename';name.textContent=x.file.name;
+  const meta=document.createElement('div');meta.className='meta';meta.textContent=fmtBytes(x.file.size)+(x.blob?' · '+fmtBytes(x.blob.size)+' converted':'');
+  info.append(name,meta);
+  const status=document.createElement('div');status.className='status '+(x.blob?'done':x.error?'error':'');status.textContent=x.blob?'Ready':x.error?'Failed':x.status;
+  if(x.error)status.title=x.error;
+  row.append(thumb,info,status);list.append(row);
+ });
+}
+function baseName(name){return name.replace(/\.(heic|heif|hif)$/i,'');}
+async function convertOne(item){
+ if(item.blob)return;
+ item.status='Converting';render();
+ try{
+  if(typeof HeicTo!=='function')throw new Error('HEIC/HEIF library did not load. Check your internet connection and refresh.');
+  const target=$('format').value, quality=Number($('quality').value)/100;
+  if (HeicTo.isHeic && !(await HeicTo.isHeic(item.file))) {
+    throw new Error('This file was not recognised as a supported HEIC/HEIF image.');
+  }
+  const result=await HeicTo({blob:item.file,type:target,quality});
+  item.blob=result;item.status='Done';item.error=null;
+ }catch(err){item.status='Failed';item.error=err?.message||String(err);}
+ render();
+}
+$('convert').addEventListener('click',async()=>{
+ if(busy)return;busy=true;render();$('progressWrap').classList.remove('hidden');
+ let finished=0;
+ for(const item of items){if(!item.blob&&!item.error)await convertOne(item);finished++;$('progress').style.width=(finished/items.length*100)+'%';$('summary').textContent=`Processed ${finished} of ${items.length} files…`;}
+ busy=false;render();
+ const ok=items.filter(x=>x.blob).length, failed=items.filter(x=>x.error).length;
+ $('summary').textContent=`Finished: ${ok} converted${failed?`, ${failed} failed`:''}.`;
+});
+function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+$('downloadAll').addEventListener('click',()=>{
+ const ext=outputExt();items.forEach(x=>{if(x.blob)downloadBlob(x.blob,baseName(x.file.name)+'.'+ext);});
+});
+$('zip').addEventListener('click',async()=>{
+ const converted=items.filter(x=>x.blob);if(!converted.length)return;
+ if(typeof JSZip!=='function'){ $('summary').textContent='ZIP library did not load. Use Download converted instead.';return;}
+ $('zip').disabled=true;$('summary').textContent='Preparing ZIP…';
+ const zip=new JSZip(),ext=outputExt();
+ converted.forEach((x,i)=>{let name=baseName(x.file.name)+'.'+ext;if(converted.filter(y=>baseName(y.file.name)===baseName(x.file.name)).length>1)name=baseName(x.file.name)+'-'+(i+1)+'.'+ext;zip.file(name,x.blob);});
+ try{const blob=await zip.generateAsync({type:'blob'});downloadBlob(blob,'converted-images.zip');$('summary').textContent=`ZIP ready · ${converted.length} image(s)`;}
+ catch(e){$('summary').textContent='Could not create ZIP: '+e.message;}
+ $('zip').disabled=false;
+});
+$('clear').addEventListener('click',()=>{if(busy)return;items=[];$('progressWrap').classList.add('hidden');$('progress').style.width='0';$('summary').textContent='Ready when you are.';render();});
+</script>
+</body>
+</html>
